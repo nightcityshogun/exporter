@@ -1,0 +1,28 @@
+trigger:
+- main   # matches your main branch
+
+pool:
+  vmImage: 'windows-latest'
+
+steps:
+# 1) Get Graph token using workload identity service connection
+- task: AzurePowerShell@5
+  displayName: "Get Graph Token for Workload Federated Credential"
+  inputs:
+    azureSubscription: "workloaddirectoryidentity"   # your service connection name
+    azurePowerShellVersion: "LatestVersion"
+    ScriptType: "InlineScript"
+    Inline: |
+      $token = (Get-AzAccessToken -ResourceTypeName MSGraph -ErrorAction Stop).Token
+      Write-Host "##vso[task.setvariable variable=graphToken;issecret=true]$token"
+
+# 2) Run your Entra Export backup script using that token
+- task: AzurePowerShell@5
+  displayName: "Run Entra Export Backup"
+  inputs:
+    azureSubscription: "workloaddirectoryidentity"
+    azurePowerShellVersion: "LatestVersion"
+    ScriptType: "FilePath"
+    ScriptPath: "scripts/EntraBackup.ps1"   # your PS1 under /scripts
+    ScriptArguments: '-EntraType "All" -GraphAccessToken "$(graphToken)"'
+    pwsh: true
